@@ -78,7 +78,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     
     var body: some View {
-        NavigationView {
+        VStack {
             Form {
                 Section("Display") {
                     HStack {
@@ -98,33 +98,34 @@ struct SettingsView: View {
                 }
                 
                 Section("Presets") {
-                    Button("Classic") {
-                        clockViewModel.fontSize = 48
-                        clockViewModel.textColor = .white
-                        clockViewModel.backgroundColor = .black
-                        clockViewModel.showSeconds = true
-                        clockViewModel.use24HourFormat = false
-                    }
-                    
-                    Button("Minimal") {
-                        clockViewModel.fontSize = 36
-                        clockViewModel.textColor = .gray
-                        clockViewModel.backgroundColor = .clear
-                        clockViewModel.showSeconds = false
-                        clockViewModel.use24HourFormat = true
-                    }
-                }
-            }
-            .navigationTitle("Clock Settings")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        dismiss()
+                    HStack {
+                        Button("Classic") {
+                            clockViewModel.fontSize = 48
+                            clockViewModel.textColor = .white
+                            clockViewModel.backgroundColor = .black
+                            clockViewModel.showSeconds = true
+                            clockViewModel.use24HourFormat = false
+                        }
+                        
+                        Button("Minimal") {
+                            clockViewModel.fontSize = 36
+                            clockViewModel.textColor = .gray
+                            clockViewModel.backgroundColor = .clear
+                            clockViewModel.showSeconds = false
+                            clockViewModel.use24HourFormat = true
+                        }
                     }
                 }
             }
+            .padding()
+
+            Button("Done") {
+                dismiss()
+            }
+            .keyboardShortcut(.defaultAction)
+            .padding(.bottom)
         }
-        .frame(width: 400, height: 500)
+        .frame(width: 350, height: 400)
     }
 }
 
