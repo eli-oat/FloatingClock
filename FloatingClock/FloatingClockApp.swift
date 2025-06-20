@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import IOKit.ps
 
 @main
 struct FloatingClockApp: App {
@@ -21,6 +22,8 @@ struct FloatingClockApp: App {
 }
 
 class AppDelegate: NSObject, NSApplicationDelegate {
+    private var powerSourceNotification: NSObjectProtocol?
+    
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Hide dock icon
         NSApp.setActivationPolicy(.accessory)
@@ -30,6 +33,40 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             window.isMovableByWindowBackground = true
             window.level = .floating
             window.collectionBehavior = [.canJoinAllSpaces, .stationary]
+        }
+        
+        // Monitor power source changes for optimization
+        setupPowerManagement()
+    }
+    
+    private func setupPowerManagement() {
+        // Listen for power source changes
+        powerSourceNotification = NotificationCenter.default.addObserver(
+            forName: NSNotification.Name.NSProcessInfoPowerStateDidChange,
+            object: nil,
+            queue: .main
+        ) { _ in
+            self.handlePowerStateChange()
+        }
+    }
+    
+    private func handlePowerStateChange() {
+        let processInfo = ProcessInfo.processInfo
+        let isLowPowerMode = processInfo.isLowPowerModeEnabled
+        
+        // Adjust app behavior based on power state
+        if isLowPowerMode {
+            // Reduce update frequency in low power mode
+            NotificationCenter.default.post(name: NSNotification.Name("LowPowerModeEnabled"), object: nil)
+        } else {
+            // Normal operation
+            NotificationCenter.default.post(name: NSNotification.Name("LowPowerModeDisabled"), object: nil)
+        }
+    }
+    
+    deinit {
+        if let notification = powerSourceNotification {
+            NotificationCenter.default.removeObserver(notification)
         }
     }
 }
