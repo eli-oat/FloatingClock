@@ -6,6 +6,24 @@
 //
 
 import SwiftUI
+import AppKit
+
+// Extension to extract color components for UserDefaults storage
+extension Color {
+    var components: (red: Double, green: Double, blue: Double, alpha: Double)? {
+        let nsColor = NSColor(self)
+        guard let rgbColor = nsColor.usingColorSpace(.sRGB) else {
+            return nil
+        }
+        
+        return (
+            Double(rgbColor.redComponent),
+            Double(rgbColor.greenComponent),
+            Double(rgbColor.blueComponent),
+            Double(rgbColor.alphaComponent)
+        )
+    }
+}
 
 struct ContentView: View {
     @StateObject private var clockViewModel = ClockViewModel()
@@ -41,11 +59,24 @@ struct ContentView: View {
 
 class ClockViewModel: ObservableObject {
     @Published var timeString = ""
-    @Published var fontSize: CGFloat = 48
-    @Published var textColor = Color.white
-    @Published var backgroundColor = Color.black
-    @Published var showSeconds = true
-    @Published var use24HourFormat = false
+    @Published var fontSize: CGFloat = 48 {
+        didSet { saveSettings() }
+    }
+    @Published var textColor = Color.white {
+        didSet { saveSettings() }
+    }
+    @Published var backgroundColor = Color.black {
+        didSet { saveSettings() }
+    }
+    @Published var showSeconds = true {
+        didSet { 
+            saveSettings()
+            adjustTimerForPowerMode() // Restart timer with new interval
+        }
+    }
+    @Published var use24HourFormat = false {
+        didSet { saveSettings() }
+    }
     
     private var timer: Timer?
     private var lastUpdateTime: Date = Date()
@@ -53,12 +84,90 @@ class ClockViewModel: ObservableObject {
     private var isLowPowerMode = false
     private var powerNotifications: [NSObjectProtocol] = []
     
+    // UserDefaults keys
+    private enum UserDefaultsKeys {
+        static let fontSize = "fontSize"
+        static let textColorRed = "textColorRed"
+        static let textColorGreen = "textColorGreen"
+        static let textColorBlue = "textColorBlue"
+        static let textColorOpacity = "textColorOpacity"
+        static let backgroundColorRed = "backgroundColorRed"
+        static let backgroundColorGreen = "backgroundColorGreen"
+        static let backgroundColorBlue = "backgroundColorBlue"
+        static let backgroundColorOpacity = "backgroundColorOpacity"
+        static let showSeconds = "showSeconds"
+        static let use24HourFormat = "use24HourFormat"
+    }
+    
     init() {
         // Initialize formatter once to avoid repeated creation
         formatter = DateFormatter()
         formatter.locale = Locale.current
+        
+        // Load saved settings
+        loadSettings()
+        
         setupPowerNotifications()
         startTimer()
+    }
+    
+    private func loadSettings() {
+        let defaults = UserDefaults.standard
+        
+        // Load font size
+        fontSize = CGFloat(defaults.double(forKey: UserDefaultsKeys.fontSize))
+        if fontSize == 0 { fontSize = 48 } // Default if not set
+        
+        // Load text color
+        let textRed = defaults.double(forKey: UserDefaultsKeys.textColorRed)
+        let textGreen = defaults.double(forKey: UserDefaultsKeys.textColorGreen)
+        let textBlue = defaults.double(forKey: UserDefaultsKeys.textColorBlue)
+        let textOpacity = defaults.double(forKey: UserDefaultsKeys.textColorOpacity)
+        if textRed > 0 || textGreen > 0 || textBlue > 0 {
+            textColor = Color(red: textRed, green: textGreen, blue: textBlue, opacity: textOpacity)
+        }
+        
+        // Load background color
+        let bgRed = defaults.double(forKey: UserDefaultsKeys.backgroundColorRed)
+        let bgGreen = defaults.double(forKey: UserDefaultsKeys.backgroundColorGreen)
+        let bgBlue = defaults.double(forKey: UserDefaultsKeys.backgroundColorBlue)
+        let bgOpacity = defaults.double(forKey: UserDefaultsKeys.backgroundColorOpacity)
+        if bgRed > 0 || bgGreen > 0 || bgBlue > 0 {
+            backgroundColor = Color(red: bgRed, green: bgGreen, blue: bgBlue, opacity: bgOpacity)
+        } else {
+            backgroundColor = Color.clear // Default to transparent
+        }
+        
+        // Load boolean settings
+        showSeconds = defaults.bool(forKey: UserDefaultsKeys.showSeconds)
+        use24HourFormat = defaults.bool(forKey: UserDefaultsKeys.use24HourFormat)
+    }
+    
+    private func saveSettings() {
+        let defaults = UserDefaults.standard
+        
+        // Save font size
+        defaults.set(Double(fontSize), forKey: UserDefaultsKeys.fontSize)
+        
+        // Save text color components
+        if let textComponents = textColor.components {
+            defaults.set(textComponents.red, forKey: UserDefaultsKeys.textColorRed)
+            defaults.set(textComponents.green, forKey: UserDefaultsKeys.textColorGreen)
+            defaults.set(textComponents.blue, forKey: UserDefaultsKeys.textColorBlue)
+            defaults.set(textComponents.alpha, forKey: UserDefaultsKeys.textColorOpacity)
+        }
+        
+        // Save background color components
+        if let bgComponents = backgroundColor.components {
+            defaults.set(bgComponents.red, forKey: UserDefaultsKeys.backgroundColorRed)
+            defaults.set(bgComponents.green, forKey: UserDefaultsKeys.backgroundColorGreen)
+            defaults.set(bgComponents.blue, forKey: UserDefaultsKeys.backgroundColorBlue)
+            defaults.set(bgComponents.alpha, forKey: UserDefaultsKeys.backgroundColorOpacity)
+        }
+        
+        // Save boolean settings
+        defaults.set(showSeconds, forKey: UserDefaultsKeys.showSeconds)
+        defaults.set(use24HourFormat, forKey: UserDefaultsKeys.use24HourFormat)
     }
     
     private func setupPowerNotifications() {
