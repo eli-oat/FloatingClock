@@ -13,11 +13,10 @@ struct ContentView: View {
     
     var body: some View {
         ZStack {
-            // Background - use drawingGroup for better performance
+            // Background - simplified for better compatibility
             Rectangle()
                 .fill(clockViewModel.backgroundColor)
                 .ignoresSafeArea()
-                .drawingGroup()
             
             VStack {
                 // Clock display - optimize text rendering
