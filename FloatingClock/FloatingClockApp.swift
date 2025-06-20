@@ -33,6 +33,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             window.isMovableByWindowBackground = true
             window.level = .floating
             window.collectionBehavior = [.canJoinAllSpaces, .stationary]
+            
+            // Enable transparency
+            window.isOpaque = false
+            window.backgroundColor = NSColor.clear
+            window.hasShadow = false // Optional: remove shadow for cleaner transparent look
         }
         
         // Monitor power source changes for optimization

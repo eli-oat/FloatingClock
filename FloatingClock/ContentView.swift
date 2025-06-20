@@ -13,10 +13,12 @@ struct ContentView: View {
     
     var body: some View {
         ZStack {
-            // Background - simplified for better compatibility
-            Rectangle()
-                .fill(clockViewModel.backgroundColor)
-                .ignoresSafeArea()
+            // Background - only show if not transparent
+            if clockViewModel.backgroundColor != Color.clear {
+                Rectangle()
+                    .fill(clockViewModel.backgroundColor)
+                    .ignoresSafeArea()
+            }
             
             VStack {
                 // Clock display - optimize text rendering
@@ -30,7 +32,7 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 200, minHeight: 100)
-        .background(clockViewModel.backgroundColor) // Use background instead of ZStack for better performance
+        .background(Color.clear) // Always use clear background for transparency
         .sheet(isPresented: $showingSettings) {
             SettingsView(clockViewModel: clockViewModel)
         }
