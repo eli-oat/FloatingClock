@@ -80,28 +80,54 @@ struct ContentView: View {
 class ClockViewModel: ObservableObject {
     @Published var timeString = ""
     @Published var fontSize: CGFloat = 48 {
-        didSet { saveSettings() }
+        didSet { 
+            if !isLoadingSettings {
+                saveSettings() 
+            }
+        }
     }
     @Published var textColor = Color.white {
-        didSet { saveSettings() }
+        didSet { 
+            if !isLoadingSettings {
+                saveSettings() 
+            }
+        }
     }
     @Published var backgroundColor = Color.black {
-        didSet { saveSettings() }
+        didSet { 
+            if !isLoadingSettings {
+                saveSettings() 
+            }
+        }
     }
     @Published var showSeconds = true {
         didSet { 
-            saveSettings()
-            adjustTimerForPowerMode() // Restart timer with new interval
+            if !isLoadingSettings {
+                saveSettings()
+                adjustTimerForPowerMode() // Restart timer with new interval
+            }
         }
     }
     @Published var use24HourFormat = false {
-        didSet { saveSettings() }
+        didSet { 
+            if !isLoadingSettings {
+                saveSettings() 
+            }
+        }
     }
     @Published var showAMPM = true {
-        didSet { saveSettings() }
+        didSet { 
+            if !isLoadingSettings {
+                saveSettings() 
+            }
+        }
     }
     @Published var fontName = "system" {
-        didSet { saveSettings() }
+        didSet { 
+            if !isLoadingSettings {
+                saveSettings() 
+            }
+        }
     }
     
     // Computed property to get the font based on selection
@@ -119,10 +145,11 @@ class ClockViewModel: ObservableObject {
     }
     
     private var timer: Timer?
-    private var lastUpdateTime: Date = Date()
-    private var formatter: DateFormatter
+    private var lastUpdateTime = Date()
     private var isLowPowerMode = false
     private var powerNotifications: [NSObjectProtocol] = []
+    private let formatter = DateFormatter()
+    private var isLoadingSettings = false
     
     // UserDefaults keys
     private enum UserDefaultsKeys {
@@ -142,59 +169,66 @@ class ClockViewModel: ObservableObject {
     }
     
     init() {
-        // Initialize formatter once to avoid repeated creation
-        formatter = DateFormatter()
         formatter.locale = Locale.current
-        
-        // Load saved settings
         loadSettings()
-        
         setupPowerNotifications()
         startTimer()
     }
     
     private func loadSettings() {
+        isLoadingSettings = true
         let defaults = UserDefaults.standard
         
-        // Load font size
-        fontSize = CGFloat(defaults.double(forKey: UserDefaultsKeys.fontSize))
-        if fontSize == 0 { fontSize = 48 } // Default if not set
+        // Load font size with better fallback
+        let savedFontSize = defaults.double(forKey: UserDefaultsKeys.fontSize)
+        fontSize = savedFontSize > 0 ? CGFloat(savedFontSize) : 48
         
-        // Load text color
+        // Load text color with better validation
         let textRed = defaults.double(forKey: UserDefaultsKeys.textColorRed)
         let textGreen = defaults.double(forKey: UserDefaultsKeys.textColorGreen)
         let textBlue = defaults.double(forKey: UserDefaultsKeys.textColorBlue)
         let textOpacity = defaults.double(forKey: UserDefaultsKeys.textColorOpacity)
-        if textRed > 0 || textGreen > 0 || textBlue > 0 {
+        
+        if textRed >= 0 && textGreen >= 0 && textBlue >= 0 && textOpacity >= 0 {
             textColor = Color(red: textRed, green: textGreen, blue: textBlue, opacity: textOpacity)
+        } else {
+            textColor = Color.white // Default fallback
         }
         
-        // Load background color
+        // Load background color with better validation
         let bgRed = defaults.double(forKey: UserDefaultsKeys.backgroundColorRed)
         let bgGreen = defaults.double(forKey: UserDefaultsKeys.backgroundColorGreen)
         let bgBlue = defaults.double(forKey: UserDefaultsKeys.backgroundColorBlue)
         let bgOpacity = defaults.double(forKey: UserDefaultsKeys.backgroundColorOpacity)
-        if bgRed > 0 || bgGreen > 0 || bgBlue > 0 {
+        
+        if bgRed >= 0 && bgGreen >= 0 && bgBlue >= 0 && bgOpacity >= 0 {
             backgroundColor = Color(red: bgRed, green: bgGreen, blue: bgBlue, opacity: bgOpacity)
         } else {
             backgroundColor = Color.clear // Default to transparent
         }
         
-        // Load boolean settings
-        showSeconds = defaults.bool(forKey: UserDefaultsKeys.showSeconds)
-        use24HourFormat = defaults.bool(forKey: UserDefaultsKeys.use24HourFormat)
-        showAMPM = defaults.bool(forKey: UserDefaultsKeys.showAMPM)
-        fontName = defaults.string(forKey: UserDefaultsKeys.fontName) ?? "system"
+        // Load boolean settings with explicit defaults
+        let savedShowSeconds = defaults.object(forKey: UserDefaultsKeys.showSeconds)
+        showSeconds = savedShowSeconds != nil ? defaults.bool(forKey: UserDefaultsKeys.showSeconds) : true
         
-        // Debug: Print loaded settings
-        print("Loaded settings - Font size: \(fontSize), Font: \(fontName), Show seconds: \(showSeconds), 24h: \(use24HourFormat), AM/PM: \(showAMPM)")
+        let savedUse24Hour = defaults.object(forKey: UserDefaultsKeys.use24HourFormat)
+        use24HourFormat = savedUse24Hour != nil ? defaults.bool(forKey: UserDefaultsKeys.use24HourFormat) : false
+        
+        let savedShowAMPM = defaults.object(forKey: UserDefaultsKeys.showAMPM)
+        showAMPM = savedShowAMPM != nil ? defaults.bool(forKey: UserDefaultsKeys.showAMPM) : true
+        
+        let savedFontName = defaults.string(forKey: UserDefaultsKeys.fontName)
+        fontName = savedFontName ?? "system"
+        
+        isLoadingSettings = false
     }
     
     func saveSettings() {
         let defaults = UserDefaults.standard
         
         // Save font size
-        defaults.set(Double(fontSize), forKey: UserDefaultsKeys.fontSize)
+        let fontSizeToSave = Double(fontSize)
+        defaults.set(fontSizeToSave, forKey: UserDefaultsKeys.fontSize)
         
         // Save text color components
         if let textComponents = textColor.components {
@@ -202,6 +236,12 @@ class ClockViewModel: ObservableObject {
             defaults.set(textComponents.green, forKey: UserDefaultsKeys.textColorGreen)
             defaults.set(textComponents.blue, forKey: UserDefaultsKeys.textColorBlue)
             defaults.set(textComponents.alpha, forKey: UserDefaultsKeys.textColorOpacity)
+        } else {
+            // Fallback for clear colors
+            defaults.set(1.0, forKey: UserDefaultsKeys.textColorRed)
+            defaults.set(1.0, forKey: UserDefaultsKeys.textColorGreen)
+            defaults.set(1.0, forKey: UserDefaultsKeys.textColorBlue)
+            defaults.set(1.0, forKey: UserDefaultsKeys.textColorOpacity)
         }
         
         // Save background color components
@@ -210,6 +250,12 @@ class ClockViewModel: ObservableObject {
             defaults.set(bgComponents.green, forKey: UserDefaultsKeys.backgroundColorGreen)
             defaults.set(bgComponents.blue, forKey: UserDefaultsKeys.backgroundColorBlue)
             defaults.set(bgComponents.alpha, forKey: UserDefaultsKeys.backgroundColorOpacity)
+        } else {
+            // Fallback for clear colors
+            defaults.set(0.0, forKey: UserDefaultsKeys.backgroundColorRed)
+            defaults.set(0.0, forKey: UserDefaultsKeys.backgroundColorGreen)
+            defaults.set(0.0, forKey: UserDefaultsKeys.backgroundColorBlue)
+            defaults.set(0.0, forKey: UserDefaultsKeys.backgroundColorOpacity)
         }
         
         // Save boolean settings
@@ -220,9 +266,6 @@ class ClockViewModel: ObservableObject {
         
         // Force UserDefaults to save immediately
         defaults.synchronize()
-        
-        // Debug: Print saved settings
-        print("Saved settings - Font size: \(fontSize), Font: \(fontName), Show seconds: \(showSeconds), 24h: \(use24HourFormat), AM/PM: \(showAMPM)")
     }
     
     private func setupPowerNotifications() {
