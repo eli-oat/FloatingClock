@@ -59,7 +59,7 @@ struct ContentView: View {
             settingsWindow.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
         } else {
-            // Create new settings window
+            // Create new settings window using SwiftUI
             let settingsWindow = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 350, height: 400),
                 styleMask: [.titled, .closable, .miniaturizable],
@@ -70,6 +70,9 @@ struct ContentView: View {
             settingsWindow.contentView = NSHostingView(rootView: SettingsView(clockViewModel: clockViewModel))
             settingsWindow.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
+            
+            // Set the window to not quit the app when closed
+            settingsWindow.isReleasedWhenClosed = false
         }
     }
 }
@@ -182,9 +185,12 @@ class ClockViewModel: ObservableObject {
         use24HourFormat = defaults.bool(forKey: UserDefaultsKeys.use24HourFormat)
         showAMPM = defaults.bool(forKey: UserDefaultsKeys.showAMPM)
         fontName = defaults.string(forKey: UserDefaultsKeys.fontName) ?? "system"
+        
+        // Debug: Print loaded settings
+        print("Loaded settings - Font size: \(fontSize), Font: \(fontName), Show seconds: \(showSeconds), 24h: \(use24HourFormat), AM/PM: \(showAMPM)")
     }
     
-    private func saveSettings() {
+    func saveSettings() {
         let defaults = UserDefaults.standard
         
         // Save font size
@@ -211,6 +217,12 @@ class ClockViewModel: ObservableObject {
         defaults.set(use24HourFormat, forKey: UserDefaultsKeys.use24HourFormat)
         defaults.set(showAMPM, forKey: UserDefaultsKeys.showAMPM)
         defaults.set(fontName, forKey: UserDefaultsKeys.fontName)
+        
+        // Force UserDefaults to save immediately
+        defaults.synchronize()
+        
+        // Debug: Print saved settings
+        print("Saved settings - Font size: \(fontSize), Font: \(fontName), Show seconds: \(showSeconds), 24h: \(use24HourFormat), AM/PM: \(showAMPM)")
     }
     
     private func setupPowerNotifications() {
@@ -302,6 +314,7 @@ class ClockViewModel: ObservableObject {
 
 struct SettingsView: View {
     @ObservedObject var clockViewModel: ClockViewModel
+    @Environment(\.dismiss) private var dismiss
     
     var body: some View {
         VStack {
@@ -336,12 +349,18 @@ struct SettingsView: View {
             .padding()
 
             Button("Close") {
-                NSApp.windows.first { $0.title == "Settings" }?.close()
+                // Save settings before closing
+                clockViewModel.saveSettings()
+                dismiss()
             }
             .keyboardShortcut(.defaultAction)
             .padding(.bottom)
         }
         .frame(width: 350, height: 400)
+        .onDisappear {
+            // Ensure settings are saved when window is closed
+            clockViewModel.saveSettings()
+        }
     }
 }
 

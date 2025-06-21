@@ -15,7 +15,7 @@ struct FloatingClockApp: App {
     @State private var showingSettings = false
     
     var body: some Scene {
-        // Main clock window
+        // Main clock window - this is the primary window that keeps the app alive
         WindowGroup("Clock") {
             ContentView(clockViewModel: clockViewModel, showingSettings: $showingSettings)
         }
@@ -23,7 +23,7 @@ struct FloatingClockApp: App {
         .windowResizability(.contentSize)
         .defaultSize(width: 300, height: 150)
         
-        // Settings window
+        // Settings window - this is a secondary window that can be closed without quitting the app
         WindowGroup("Settings", id: "settings") {
             SettingsView(clockViewModel: clockViewModel)
         }
