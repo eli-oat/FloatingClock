@@ -11,13 +11,26 @@ import IOKit.ps
 @main
 struct FloatingClockApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    @StateObject private var clockViewModel = ClockViewModel()
+    @State private var showingSettings = false
     
     var body: some Scene {
-        WindowGroup {
-            ContentView()
+        // Main clock window
+        WindowGroup("Clock") {
+            ContentView(clockViewModel: clockViewModel, showingSettings: $showingSettings)
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
+        .defaultSize(width: 300, height: 150)
+        
+        // Settings window
+        WindowGroup("Settings", id: "settings") {
+            SettingsView(clockViewModel: clockViewModel)
+        }
+        .windowStyle(.titleBar)
+        .windowResizability(.contentSize)
+        .defaultSize(width: 350, height: 400)
+        .defaultPosition(.topTrailing)
     }
 }
 

@@ -26,8 +26,8 @@ extension Color {
 }
 
 struct ContentView: View {
-    @StateObject private var clockViewModel = ClockViewModel()
-    @State private var showingSettings = false
+    @ObservedObject var clockViewModel: ClockViewModel
+    @Binding var showingSettings: Bool
     
     var body: some View {
         ZStack {
@@ -45,14 +45,31 @@ struct ContentView: View {
                     .foregroundColor(clockViewModel.textColor)
                     .fixedSize() // Prevent layout recalculations
                     .onTapGesture(count: 2) {
-                        showingSettings = true
+                        openSettingsWindow()
                     }
             }
         }
         .frame(minWidth: 200, minHeight: 100)
         .background(Color.clear) // Always use clear background for transparency
-        .sheet(isPresented: $showingSettings) {
-            SettingsView(clockViewModel: clockViewModel)
+    }
+    
+    private func openSettingsWindow() {
+        // Find existing settings window or create new one
+        if let settingsWindow = NSApp.windows.first(where: { $0.title == "Settings" }) {
+            settingsWindow.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        } else {
+            // Create new settings window
+            let settingsWindow = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 350, height: 400),
+                styleMask: [.titled, .closable, .miniaturizable],
+                backing: .buffered,
+                defer: false
+            )
+            settingsWindow.title = "Settings"
+            settingsWindow.contentView = NSHostingView(rootView: SettingsView(clockViewModel: clockViewModel))
+            settingsWindow.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
         }
     }
 }
@@ -253,7 +270,6 @@ class ClockViewModel: ObservableObject {
 
 struct SettingsView: View {
     @ObservedObject var clockViewModel: ClockViewModel
-    @Environment(\.dismiss) private var dismiss
     
     var body: some View {
         VStack {
@@ -297,8 +313,8 @@ struct SettingsView: View {
             }
             .padding()
 
-            Button("Done") {
-                dismiss()
+            Button("Close") {
+                NSApp.windows.first { $0.title == "Settings" }?.close()
             }
             .keyboardShortcut(.defaultAction)
             .padding(.bottom)
@@ -308,5 +324,5 @@ struct SettingsView: View {
 }
 
 #Preview {
-    ContentView()
+    ContentView(clockViewModel: ClockViewModel(), showingSettings: .constant(false))
 }
