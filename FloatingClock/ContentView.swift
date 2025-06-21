@@ -41,7 +41,7 @@ struct ContentView: View {
             VStack {
                 // Clock display - optimize text rendering
                 Text(clockViewModel.timeString)
-                    .font(.system(size: clockViewModel.fontSize, weight: .light, design: .monospaced))
+                    .font(clockViewModel.font)
                     .foregroundColor(clockViewModel.textColor)
                     .fixedSize() // Prevent layout recalculations
                     .onTapGesture(count: 2) {
@@ -94,6 +94,26 @@ class ClockViewModel: ObservableObject {
     @Published var use24HourFormat = false {
         didSet { saveSettings() }
     }
+    @Published var showAMPM = true {
+        didSet { saveSettings() }
+    }
+    @Published var fontName = "system" {
+        didSet { saveSettings() }
+    }
+    
+    // Computed property to get the font based on selection
+    var font: Font {
+        switch fontName {
+        case "monospaced":
+            return .system(size: fontSize, weight: .light, design: .monospaced)
+        case "rounded":
+            return .system(size: fontSize, weight: .light, design: .rounded)
+        case "serif":
+            return .system(size: fontSize, weight: .light, design: .serif)
+        default:
+            return .system(size: fontSize, weight: .light, design: .default)
+        }
+    }
     
     private var timer: Timer?
     private var lastUpdateTime: Date = Date()
@@ -114,6 +134,8 @@ class ClockViewModel: ObservableObject {
         static let backgroundColorOpacity = "backgroundColorOpacity"
         static let showSeconds = "showSeconds"
         static let use24HourFormat = "use24HourFormat"
+        static let showAMPM = "showAMPM"
+        static let fontName = "fontName"
     }
     
     init() {
@@ -158,6 +180,8 @@ class ClockViewModel: ObservableObject {
         // Load boolean settings
         showSeconds = defaults.bool(forKey: UserDefaultsKeys.showSeconds)
         use24HourFormat = defaults.bool(forKey: UserDefaultsKeys.use24HourFormat)
+        showAMPM = defaults.bool(forKey: UserDefaultsKeys.showAMPM)
+        fontName = defaults.string(forKey: UserDefaultsKeys.fontName) ?? "system"
     }
     
     private func saveSettings() {
@@ -185,6 +209,8 @@ class ClockViewModel: ObservableObject {
         // Save boolean settings
         defaults.set(showSeconds, forKey: UserDefaultsKeys.showSeconds)
         defaults.set(use24HourFormat, forKey: UserDefaultsKeys.use24HourFormat)
+        defaults.set(showAMPM, forKey: UserDefaultsKeys.showAMPM)
+        defaults.set(fontName, forKey: UserDefaultsKeys.fontName)
     }
     
     private func setupPowerNotifications() {
@@ -253,10 +279,16 @@ class ClockViewModel: ObservableObject {
         
         lastUpdateTime = now
         
-        // Update format only when settings change, not every second
+        // Update format based on settings
         let format = use24HourFormat ? "HH:mm" : "h:mm"
         let finalFormat = showSeconds ? format + ":ss" : format
-        let displayFormat = !use24HourFormat ? finalFormat + " a" : finalFormat
+        
+        // Add AM/PM only for 12-hour format and when enabled
+        let displayFormat = if use24HourFormat {
+            finalFormat
+        } else {
+            showAMPM ? finalFormat + " a" : finalFormat
+        }
         
         formatter.dateFormat = displayFormat
         timeString = formatter.string(from: now)
@@ -282,6 +314,13 @@ struct SettingsView: View {
                             .frame(width: 40)
                     }
                     
+                    Picker("Font", selection: $clockViewModel.fontName) {
+                        Text("System").tag("system")
+                        Text("Monospaced").tag("monospaced")
+                        Text("Rounded").tag("rounded")
+                        Text("Serif").tag("serif")
+                    }
+                    
                     ColorPicker("Text Color", selection: $clockViewModel.textColor)
                     ColorPicker("Background Color", selection: $clockViewModel.backgroundColor)
                 }
@@ -289,25 +328,8 @@ struct SettingsView: View {
                 Section("Time Format") {
                     Toggle("Show Seconds", isOn: $clockViewModel.showSeconds)
                     Toggle("24-Hour Format", isOn: $clockViewModel.use24HourFormat)
-                }
-                
-                Section("Presets") {
-                    HStack {
-                        Button("Classic") {
-                            clockViewModel.fontSize = 48
-                            clockViewModel.textColor = .white
-                            clockViewModel.backgroundColor = .black
-                            clockViewModel.showSeconds = true
-                            clockViewModel.use24HourFormat = false
-                        }
-                        
-                        Button("Minimal") {
-                            clockViewModel.fontSize = 36
-                            clockViewModel.textColor = .gray
-                            clockViewModel.backgroundColor = .clear
-                            clockViewModel.showSeconds = false
-                            clockViewModel.use24HourFormat = true
-                        }
+                    if !clockViewModel.use24HourFormat {
+                        Toggle("Show AM/PM", isOn: $clockViewModel.showAMPM)
                     }
                 }
             }
