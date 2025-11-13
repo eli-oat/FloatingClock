@@ -103,7 +103,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             let savedOrigin = NSPoint(x: savedX, y: savedY)
             
             // Verify the saved position is still on screen
-            if let screen = NSScreen.screens.first(where: { $0.frame.contains(savedOrigin) }) {
+            if NSScreen.screens.first(where: { $0.frame.contains(savedOrigin) }) != nil {
                 settingsWindow.setFrameOrigin(savedOrigin)
                 hasPositionedSettingsWindow = true
                 return
@@ -204,7 +204,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func handlePowerStateChange() {
         // Check battery status on macOS
         let snapshot = IOPSCopyPowerSourcesInfo().takeRetainedValue()
-        let sources = IOPSCopyPowerSourcesList(snapshot).takeRetainedValue() as? [CFTypeRef] ?? []
+        let sources = IOPSCopyPowerSourcesList(snapshot).takeRetainedValue() as [CFTypeRef]
         
         var isOnBattery = false
         var batteryLevel: Int = 100
