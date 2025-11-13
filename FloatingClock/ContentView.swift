@@ -20,7 +20,7 @@ struct ContentView: View {
             VStack {
                 // Clock display - optimize text rendering
                 Text(clockViewModel.timeString)
-                    .font(clockViewModel.font)
+                    .font(clockViewModel.font.monospacedDigit())
                     .foregroundColor(clockViewModel.textColor)
                     .fixedSize() // Prevent layout recalculations
                     .accessibilityLabel("Current time")
