@@ -8,7 +8,7 @@
 import SwiftUI
 
 // Extension to make Color codable for UserDefaults storage
-extension Color: Codable {
+extension Color: @retroactive Codable {
     enum CodingKeys: String, CodingKey {
         case red, green, blue, opacity
     }
